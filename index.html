@@ -2,7 +2,7 @@
 <html lang="el">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="c48dd9062642"><!-- change this value on every update of index.html / app.js / auth.js: the app then shows «Νέα έκδοση» -->
+<meta name="app-build" content="2187eeb16d4f"><!-- change this value on every update of index.html / app.js / auth.js: the app then shows «Νέα έκδοση» -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("cm-theme");if(t)document.documentElement.setAttribute("data-theme",t);if(localStorage.getItem("cm-compact"))document.documentElement.classList.add("cm-compact")}catch(e){}</script>
 <title>V.C. Tips</title>
@@ -35,6 +35,7 @@
 /* V.C. Tips — separate app on the Check Mate site: same accounts, own content (steps, tips, venues), edited only by the owner.
    Layout: phone app — sticky header, one column of steps / tips / venue card, fixed bottom tab bar. Same palette as Check Mate. */
 :root{
+  --bgimg:linear-gradient(180deg,#e9eff8 0,#eef2f9 420px,#f3f5f9 900px);
   --ink:#14213a; --bg:#f3f5f9; --surface:#ffffff; --line:#d9dfea; --muted:#5d6b84;
   --accent:#f0821e; --accent-ink:#ffffff; --blue:#2a7fd4; --blue-bg:#e4effb; --bad:#c43a2c;
   --court:#dfe8f5; --court-line:#ffffff; --head:#14213a; --head-ink:#f3f5f9;
@@ -44,15 +45,15 @@
   --tabh:62px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --ink:#e8edf6; --bg:#0e1524; --surface:#162034; --line:#2a3650; --muted:#97a3ba;
+  --bgimg:none; --ink:#e8edf6; --bg:#0e1524; --surface:#162034; --line:#2a3650; --muted:#97a3ba;
   --accent:#ff9a3d; --accent-ink:#1a1206; --blue:#5aa5f0; --blue-bg:#16283f; --bad:#ff7b6b;
   --court:#1c2a45; --court-line:#3a4f7a; --head:#0a101d; --head-ink:#e8edf6; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --ink:#e8edf6; --bg:#0e1524; --surface:#162034; --line:#2a3650; --muted:#97a3ba;
+  --bgimg:none; --ink:#e8edf6; --bg:#0e1524; --surface:#162034; --line:#2a3650; --muted:#97a3ba;
   --accent:#ff9a3d; --accent-ink:#1a1206; --blue:#5aa5f0; --blue-bg:#16283f; --bad:#ff7b6b;
   --court:#1c2a45; --court-line:#3a4f7a; --head:#0a101d; --head-ink:#e8edf6; color-scheme:dark}
 *{box-sizing:border-box}
-html,body{background:var(--bg);color:var(--ink)}
+html,body{background:var(--bgimg) no-repeat,var(--bg);color:var(--ink)}
 body{margin:0;font-family:var(--f-body);font-size:15px;line-height:1.55;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
