@@ -603,7 +603,7 @@ async function onClick(ev){
   document.addEventListener("visibilitychange", () => { if(document.visibilityState==="hidden") markSeen(); syncWake(); });
   render();
   /* photo documents ({imgOf}) live next to the items; split them out */
-  const split = (k, s) => { const items=[], im={}; s.docs.forEach(d=>{ const x=d.data(); if(d.id==="_cats"){ CATORDER=x.order||[]; return; } if(d.id==="_bg"){ BG=x||{}; return; } if(x.imgOf) im[d.id]=x.data; else items.push({id:d.id,...x}); });
+  const split = (k, s) => { const items=[], im={}; s.docs.forEach(d=>{ const x=d.data(); if(d.id==="_cats"){ CATORDER=x.order||[]; return; } if(d.id==="_bg"){ BG=x||{}; return; } if(d.id.startsWith("_")) return;   /* other settings docs (e.g. _kit, the equipment lists of Check Mate) are not tips */ if(x.imgOf) im[d.id]=x.data; else items.push({id:d.id,...x}); });
     IMGS[k]=im; return items.sort((a,b)=>(a.order??1e9)-(b.order??1e9)); };
   const onDenied = name => err => { console.warn(name, err && err.code); denied[name]=true; ready[name]=true; render(); };
   db.collection("vct_steps").onSnapshot(s=>{ steps=split("steps",s); ready.steps=true; render(); }, onDenied("steps"));
