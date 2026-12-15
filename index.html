@@ -2,7 +2,7 @@
 <html lang="el">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="20261215systems"><!-- change this value on every update of index.html / app.js / auth.js: the app then shows «Νέα έκδοση» -->
+<meta name="app-build" content="20261215systems2"><!-- change this value on every update of index.html / app.js / auth.js: the app then shows «Νέα έκδοση» -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("cm-theme");if(t)document.documentElement.setAttribute("data-theme",t);if(localStorage.getItem("cm-compact"))document.documentElement.classList.add("cm-compact")}catch(e){}</script>
 <title>V.C. Tips</title>
@@ -263,9 +263,11 @@ body.g-noscroll{overflow:hidden}
 .g-syslist{gap:10px}
 .g-sys{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
 .g-syshd{width:100%;display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:13px 14px}
-.g-syshd b{flex:none;max-width:60%;overflow-wrap:anywhere;font:800 19px/1.15 var(--f-display)}
-.g-syshd span:not(.g-new){flex:1;min-width:0;color:var(--muted);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-syshd b{min-width:0;overflow-wrap:anywhere;font:800 19px/1.15 var(--f-display)}
+.g-sysclr{border-color:var(--bad);color:var(--bad)}.g-sysclr.armed{background:var(--bad);color:#fff}
+.g-syshd .g-new{flex:none;margin-left:0}
 .g-syshd i{font-style:normal;color:var(--muted);margin-left:auto}
+.g-sysbd>.g-tools:first-child{border-top:0;padding-top:0;margin-top:0}
 .g-sysbd{padding:12px 14px 14px;border-top:1px solid var(--line);display:grid;gap:12px}
 .g-court .g-thumbs{margin:4px 0 12px}
 .g-ic{width:1.1em;height:1.1em;vertical-align:-.2em}

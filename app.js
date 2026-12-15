@@ -44,7 +44,7 @@ let db=null, me=null, isAdmin=false, edit=false;
 /* «Backgrounds»: a link to a shared folder (e.g. Google Drive) set by the admins, stored in vct_tips/_bg {url, label} */
 let BG = {};
 let steps=[], tips=[], venues=[], systems=[], CATORDER=[], IMGS={steps:{}, tips:{}, venues:{}, systems:{}}, denied={}, ready={steps:false,tips:false,venues:false,systems:false};
-let KIT = {}, sysId = null;                // KIT: Check Mate's system settings (vct_tips/_kit, read-only here); sysId: the system shown open
+let sysId = null;                          // «Συστήματα»: the field shown open
 /* #setup · #tips · #venues · #venues?v=<venue name> (link from a Check Mate assignment opens that venue) */
 function parseHash(){
   const h = decodeURIComponent((location.hash||"").slice(1)), [t, qs] = h.split("?");
@@ -127,7 +127,7 @@ const venueKey = v => norm(v.code || v.name);
 
 function tools(kind, i, len, jUp=i-1, jDown=i+1){
   if(!edit) return "";
-  const mv = kind==="venues"||kind==="systems" ? "" : `<button class="g-tb" data-act="up" data-k="${kind}" data-i="${i}" data-j="${jUp}" ${jUp<0?"disabled":""} aria-label="Μετακίνηση πάνω">↑</button>
+  const mv = kind==="venues" ? "" : `<button class="g-tb" data-act="up" data-k="${kind}" data-i="${i}" data-j="${jUp}" ${jUp<0?"disabled":""} aria-label="Μετακίνηση πάνω">↑</button>
     <button class="g-tb" data-act="down" data-k="${kind}" data-i="${i}" data-j="${jDown}" ${jDown<0||jDown>=len?"disabled":""} aria-label="Μετακίνηση κάτω">↓</button>`;
   return `<div class="g-tools"><button class="g-tb" data-act="edit" data-k="${kind}" data-i="${i}">✎ Επεξεργασία</button>${mv}
     <button class="g-tb del" data-act="del" data-k="${kind}" data-i="${i}">Διαγραφή</button></div>`;
@@ -210,7 +210,7 @@ function viewSearch(){
     ...steps.map((x,n)=>({x,n})).filter(({x})=>hit(x)).map(({x,n})=>({k:"steps", id:x.id, tag:`Βήμα ${n+1}`, title:x.title, sub:snip(x.text)})),
     ...tips.filter(hit).map(x=>({k:"tips", id:x.id, tag:x.cat||"Tip", title:x.title, sub:snip(x.text)})),
     ...venues.filter(hit).map(x=>({k:"venues", id:x.id, tag:x.code||"Γήπεδο", title:x.name, sub:snip([x.city,x.address,x.notes].filter(Boolean).join(" · "))})),
-    ...systems.filter(hit).map(x=>({k:"systems", id:x.id, tag:"Σύστημα", title:x.title, sub:snip([x.place,x.status,x.contact,x.text].filter(Boolean).join(" · "))}))];
+    ...systems.filter(hit).map(x=>({k:"systems", id:x.id, tag:"Συστήματα", title:x.title, sub:snip(x.text)}))];
   return `<h1 class="g-h1">Αναζήτηση</h1><p class="g-lede">${res.length} αποτελέσματα για «${esc(q)}» σε βήματα, tips${isAdmin?", γήπεδα και συστήματα":" και γήπεδα"}.</p>
   <div class="g-list">${res.length ? res.map(r=>`<button class="g-hit" data-act="goto" data-k="${r.k}" data-id="${r.id}"><span class="g-tag">${esc(r.tag)}</span><b>${esc(r.title||"")}</b>${r.sub?`<span>${r.sub}</span>`:""}</button>`).join("")
     : emptyBox("Δεν βρέθηκε τίποτα", "Δοκίμασε άλλη λέξη, π.χ. «καλώδιο», «μπαταρία» ή το αρκτικόλεξο ενός γηπέδου.")}</div>`;
@@ -357,63 +357,42 @@ function viewVenues(){
 }
 
 /* ---------- «Συστήματα»: administrators only ----------
-   vct_systems/<id> {title:"VC21 (ΖΑΟΝ)", place, status, contact, text, imgs, capts}. Cameras, Box and home grounds are not typed
-   again: they are read live from Check Mate's «Λίστα ελέγχου συστήματος» (KIT). The code is read as Check Mate reads it
-   (kitSplit / kitSys in mode-assign.html): «VC23 (PAO)», «VC23(ΠΑΟ)» → «VC23 ΠΑΟ»; keep the two in step. */
-const SYSF = [["place","Πού βρίσκεται"],["status","Κατάσταση"],["contact","Υπεύθυνος"]];
-const SLAT = {A:"Α",B:"Β",C:"Σ",D:"Δ",E:"Ε",F:"Φ",G:"Γ",H:"Η",I:"Ι",J:"Ι",K:"Κ",L:"Λ",M:"Μ",N:"Ν",O:"Ο",P:"Π",Q:"Κ",R:"Ρ",S:"Σ",T:"Τ",U:"Υ",V:"Β",W:"Ω",X:"Χ",Y:"Υ",Z:"Ζ"};
-function sysCode(t){
-  const x = /V\s*C[\s\-_.]*(\d+)(.*)$/i.exec(String(t||"").trim()); if(!x) return "";
-  const own = (x[2].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[A-Z]/g,c=>SLAT[c]).replace(/[.'΄`’]/g,"").match(/[Α-Ω]+/)||[""])[0];
-  return "VC"+(+x[1])+(own?" "+own:"");
+   vct_systems/<id> {title, text, imgs, capts, order}: fields the administrators create themselves, mostly about all the systems. */
+/* the first version (15/12/2026) had ready-made fields: whatever was written in them is kept as text */
+const SYSOLD = [["place","Πού βρίσκεται"],["status","Κατάσταση"],["contact","Υπεύθυνος"]];
+function sysClean(x){
+  const old = SYSOLD.filter(([k])=>x[k]).map(([k,l])=>`**${l}:** ${x[k]}`), o = {...x};
+  SYSOLD.forEach(([k])=>delete o[k]);
+  if(old.length) o.text = [old.join("\n"), x.text].filter(Boolean).join("\n\n");
+  return o;
 }
-const sysBase = c => c.split(" ")[0];
-const sysPretty = c => { const [a,o] = c.split(" "); return o ? `${a} (${o})` : a; };
-const sysSort = (a,b) => (+sysBase(sysCode(a.title)).slice(2)||1e6)-(+sysBase(sysCode(b.title)).slice(2)||1e6) || (a.title||"").localeCompare(b.title||"","el");
-function sysKit(title){
-  const c = sysCode(title), S = KIT.systems||{}; if(!c) return null;
-  let o = S[c] || S[sysBase(c)]; if(!o) return null;
-  const been = new Set([c]); while(o.same && S[o.same] && !been.has(o.same)){ been.add(o.same); o = S[o.same]; }
-  const b = sysBase(c);
-  return {cams: +o.cams || (b==="VC1" ? 17 : +b.slice(2)), box: o.box!=null ? !!o.box : !["VC1","VC23"].includes(b),
-    homes: [...new Set([...(o.homes||[]), o.home].filter(Boolean))], note: String(o.note||"").trim()};
-}
-/* systems known to Check Mate that are not here yet (not second names of another one, nor a bare code whose owners are listed) */
-function sysMissing(){
-  const S = KIT.systems||{}, all = Object.keys(S), have = new Set(systems.map(x=>sysCode(x.title)));
-  return all.filter(c => /^VC\d/.test(c) && !S[c].same && !have.has(c) && !(!c.includes(" ") && all.some(x=>x.startsWith(c+" ")&&!S[x].same)));
-}
+/* …and could bring the list of systems from Check Mate: those left without any content can be removed together */
+const sysEmpty = () => systems.filter(x => /^VC\d+( \([^)]*\))?$/.test(x.title||"") && !x.text && !(x.imgs||[]).length);
 function viewSystems(){
   const head = `<h1 class="g-h1">Συστήματα</h1><p class="g-lede">${LOCK} Μόνο για διαχειριστές. Οι χρήστες δεν βλέπουν αυτή την ενότητα.</p>`;
   if(!ready.systems) return head + `<p class="g-lede">Φόρτωση…</p>`;
   if(denied.systems && !systems.length) return head + emptyBox("Δεν υπάρχει πρόσβαση", "Αποσυνδέσου και μπες ξανά με τον λογαριασμό διαχειριστή.");
-  const miss = sysMissing().length;
-  const bring = miss ? `<button class="${systems.length?"g-add":"g-btn"}" data-act="sysbring">Προσθήκη ${miss===1?"1 συστήματος":miss+" συστημάτων"} από το Check Mate</button>` : "";
-  const add = `<button class="g-add" data-act="new" data-k="systems">+ Νέο σύστημα</button>`;
-  return head + `<div class="g-list g-syslist">${edit ? add + (systems.length?bring:"") : ""}
-  ${systems.length ? systems.map((x,i)=>{
-    const open = x.id===sysId, K = sysKit(x.title);
-    const brief = [x.place, K && `${K.cams} κάμερες`].filter(Boolean).join(" · ");
-    const rows = [...SYSF.filter(([k])=>x[k]).map(([k,l])=>[l, fmtInline(esc(x[k]))]),
-      ...(K ? [["Κάμερες", K.cams], ["Box", K.box?"Ναι":"Όχι"], ...(K.homes.length?[["Έδρα", esc(K.homes.join(", "))]]:[]), ...(K.note?[["Λίστα ελέγχου", `<span class="g-txt">${esc(K.note)}</span>`]]:[])] : [])];
-    return `<article class="g-sys" id="it-${x.id}"><button class="g-syshd" data-act="sysopen" data-id="${x.id}" aria-expanded="${open}"><b>${esc(x.title)}</b><span>${esc(brief)}</span>${newBadge(x)}<i aria-hidden="true">${open?"▴":"▾"}</i></button>
-      ${open?`<div class="g-sysbd">${rows.length?`<dl class="g-kv">${rows.map(([l,v])=>`<dt>${l}</dt><dd>${v}</dd>`).join("")}</dl>`:""}
-        ${x.text?`<div class="g-rich">${fmt(x.text)}</div>`:""}${thumbs(x,"systems",i)}
-        ${!rows.length&&!x.text&&!(x.imgs||[]).length&&!edit?`<p class="g-lede" style="margin:0">Δεν έχουν γραφτεί πληροφορίες ακόμα.</p>`:""}${tools("systems",i,systems.length)}</div>`:""}</article>`; }).join("")
-    : emptyBox("Δεν υπάρχουν συστήματα ακόμα", miss ? "Φέρε τη λίστα από το Check Mate και συμπλήρωσε μετά ό,τι θέλεις." : "Πάτα ✎ Επεξεργασία και μετά «+ Νέο σύστημα».", bring)}</div>`;
+  const n = systems.length, gone = sysEmpty().length;
+  const add = `<button class="g-add" data-act="new" data-k="systems">+ Νέο πεδίο</button>`;
+  return head + `<div class="g-list g-syslist">${edit&&gone ? `<button class="g-add g-sysclr" data-act="sysclear">Διαγραφή ${gone===1?"1 κενού συστήματος":gone+" κενών συστημάτων"} (VC…)</button>` : ""}
+  ${n ? systems.map((x,i)=>{
+    const open = x.id===sysId;
+    return `<article class="g-sys" id="it-${x.id}"><button class="g-syshd" data-act="sysopen" data-id="${x.id}" aria-expanded="${open}"><b>${esc(x.title)}</b>${newBadge(x)}<i aria-hidden="true">${open?"▴":"▾"}</i></button>
+      ${open||edit?`<div class="g-sysbd">${open?`${x.text?`<div class="g-rich">${fmt(x.text)}</div>`:""}${thumbs(x,"systems",i)}${!x.text&&!(x.imgs||[]).length?`<p class="g-lede" style="margin:0">Δεν έχει γραφτεί κάτι ακόμα.</p>`:""}`:""}${tools("systems",i,n)}</div>`:""}</article>`; }).join("")
+    : emptyBox("Δεν υπάρχουν πεδία ακόμα", "Φτιάξε το πρώτο: δίνεις εσύ τον τίτλο και γράφεις ό,τι θέλεις.", `<button class="g-btn" data-act="new" data-k="systems">+ Νέο πεδίο</button>`)}
+  ${edit&&n?add:""}</div>`;
 }
 const LOCK = '<svg class="g-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 
 const FORMS = {
-  systems:[["title","Σύστημα (π.χ. VC5 ή VC21 (ΖΑΟΝ))","input"],["place","Πού βρίσκεται τώρα (προαιρετικό)","input"],["status","Κατάσταση (προαιρετικό, π.χ. λείπει ένα τρίποδο)","input"],["contact","Υπεύθυνος / τηλέφωνο (προαιρετικό)","input"],
-    ["text","Πληροφορίες","textarea"],["img","Φωτογραφίες (προαιρετικές, έως 12, με λεζάντα)","image"]],
+  systems:[["title","Τίτλος πεδίου","input"],["text","Κείμενο","textarea"],["img","Φωτογραφίες (προαιρετικές, έως 12, με λεζάντα)","image"]],
   steps:[["title","Τίτλος βήματος","input"],["text","Οδηγίες","textarea"],["img","Φωτογραφίες (έως 12, με λεζάντα)","image"],["big","Η πρώτη φωτογραφία ανοιχτή σε μεγάλο μέγεθος","check"]],
   tips:[["cat","Κατηγορία","cat"],["title","Τίτλος","input"],["text","Κείμενο","textarea"],["img","Φωτογραφίες (προαιρετικές, έως 12, με λεζάντα)","image"],["big","Η πρώτη φωτογραφία ανοιχτή σε μεγάλο μέγεθος","check"]],
   venues:[["code","Αρκτικόλεξο","input"],["name","Όνομα γηπέδου","input"],["city","Πόλη / περιοχή","input"],["address","Διεύθυνση (για το Google Maps)","input"],["map","Σύνδεσμος Google Maps ή συντεταγμένες (προαιρετικό)","input"],
     ["table","Θέση τραπεζιού VC (προαιρετικό)","input"],["power","Πρίζα / ρεύμα (προαιρετικό)","input"],["parking","Στάθμευση (προαιρετικό)","input"],["contact","Υπεύθυνος γηπέδου / τηλέφωνο (προαιρετικό)","input"],
     ["notes","Άλλες σημειώσεις (πρόσβαση, καλώδια κ.λπ.)","textarea"],["img","Φωτογραφίες γηπέδου (έως 12: τραπέζι, πρίζα, διαδρομή καλωδίων…)","image"]],
 };
-const NAMES = {steps:"βήμα", tips:"tip", venues:"γήπεδο", systems:"σύστημα"};
+const NAMES = {steps:"βήμα", tips:"tip", venues:"γήπεδο", systems:"πεδίο"};
 const LIST = k => k==="steps"?steps:k==="tips"?tips:k==="systems"?systems:venues;
 const COL = k => k==="steps"?"vct_steps":k==="tips"?"vct_tips":k==="systems"?"vct_systems":"vct_venues";
 
@@ -502,11 +481,10 @@ async function onClick(ev){
     case "gonext": { const v = nextMatch && venueFor(nextMatch); if(!v) break; markSeen(); tab="venues"; history.replaceState(null,"",location.pathname+"#venues"); pickVenue(v.id); window.scrollTo(0,0); break; }
     case "toggle": edit=!edit; render(); break;
     case "sysopen": markSeen(); sysId = sysId===el.dataset.id ? null : el.dataset.id; render(); break;
-    case "sysbring": {
-      const list=sysMissing(); if(!list.length) break; el.disabled=true;
-      try{ const b=db.batch(); list.forEach(c=>b.set(db.collection("vct_systems").doc(), {title:sysPretty(c)})); await b.commit(); toast(`Προστέθηκαν ${list.length}. Συμπλήρωσέ τα από το ✎ Επεξεργασία.`); }
-      catch{ el.disabled=false; fail(); }
-      break; }
+    case "sysclear":
+      if(!el.classList.contains("armed")){ el.classList.add("armed"); const t=el.textContent; el.textContent="Σίγουρα; Πάτα ξανά"; setTimeout(()=>{ if(el.isConnected){ el.classList.remove("armed"); el.textContent=t; } },3000); }
+      else { const list=sysEmpty(); try{ const b=db.batch(); list.forEach(x=>b.delete(db.doc(`vct_systems/${x.id}`))); await b.commit(); toast(`Διαγράφηκαν ${list.length}`); }catch{ fail(); } }
+      break;
     case "savebg": {
       const url=($("gbg-url")?.value||"").trim(), label=($("gbg-label")?.value||"").trim();
       if(url && !/^https:\/\/\S+$/i.test(url)){ toast("Ο σύνδεσμος πρέπει να ξεκινά με https://"); break; }
@@ -568,7 +546,7 @@ async function onClick(ev){
       el.disabled=true; el.textContent="Αποθήκευση…";
       try{
         const col=db.collection(COL(kind)), ref = sheet.id ? col.doc(sheet.id) : col.doc();
-        if(!sheet.id && kind!=="venues" && kind!=="systems") data.order=LIST(kind).length;
+        if(!sheet.id && kind!=="venues") data.order=LIST(kind).length;
         const b=db.batch();
         {
           /* every photo becomes its own document, written one at a time (many large photos would not fit in one request);
@@ -668,13 +646,13 @@ async function onClick(ev){
   document.addEventListener("visibilitychange", () => { if(document.visibilityState==="hidden") markSeen(); syncWake(); });
   render();
   /* photo documents ({imgOf}) live next to the items; split them out */
-  const split = (k, s) => { const items=[], im={}; s.docs.forEach(d=>{ const x=d.data(); if(d.id==="_cats"){ CATORDER=x.order||[]; return; } if(d.id==="_bg"){ BG=x||{}; return; } if(d.id==="_kit"){ KIT=x||{}; return; } if(d.id.startsWith("_")) return;   /* other settings docs are not tips */ if(x.imgOf) im[d.id]=x.data; else items.push({id:d.id,...x}); });
+  const split = (k, s) => { const items=[], im={}; s.docs.forEach(d=>{ const x=d.data(); if(d.id==="_cats"){ CATORDER=x.order||[]; return; } if(d.id==="_bg"){ BG=x||{}; return; } if(d.id.startsWith("_")) return;   /* other settings docs are not tips */ if(x.imgOf) im[d.id]=x.data; else items.push({id:d.id,...x}); });
     IMGS[k]=im; return items.sort((a,b)=>(a.order??1e9)-(b.order??1e9)); };
   const onDenied = name => err => { console.warn(name, err && err.code); denied[name]=true; ready[name]=true; render(); };
   db.collection("vct_steps").onSnapshot(s=>{ steps=split("steps",s); ready.steps=true; render(); }, onDenied("steps"));
   db.collection("vct_tips").onSnapshot(s=>{ tips=split("tips",s); ready.tips=true; render(); }, onDenied("tips"));
   db.collection("vct_venues").limit(3000).onSnapshot(s=>{ venues=split("venues",s); ready.venues=true; if(wantVenue) openWanted(); else render(); }, onDenied("venues"));
-  if(isAdmin) db.collection("vct_systems").onSnapshot(s=>{ systems=split("systems",s).sort(sysSort); ready.systems=true; render(); }, onDenied("systems"));
+  if(isAdmin) db.collection("vct_systems").onSnapshot(s=>{ systems=split("systems",s).map(sysClean); ready.systems=true; render(); }, onDenied("systems"));
   /* the user's own Check Mate assignments (read-only): the next one is shown on Στήσιμο */
   if(me && me.id) db.collection(`mine/${me.id}/items`).limit(500).onSnapshot(s=>{
     const t = today();
